@@ -16,7 +16,8 @@ export class MusicBeatEngine {
     if (!this.audioEl.getAttribute('src')) this.audioEl.src = src;
     this.audioEl.loop = true;
     this.audioEl.preload = 'auto';
-    this.audioEl.crossOrigin = 'anonymous';
+    // 同源资源不要设 crossOrigin：iOS Safari 上带 crossOrigin 的 media element
+    // 被 createMediaElementSource 接管后可能输出静音
     this.audioEl.volume = 0.88;
 
     this.ctx = null;
@@ -43,7 +44,12 @@ export class MusicBeatEngine {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
 
-    this.ctx = new AC();
+    // 复用进入层在「用户手势」内创建并 resume 的 AudioContext。
+    // 3D 模块常常晚于点击进入数秒才初始化；若在异步环境新建 ctx，
+    // iOS Safari 上会是 suspended，接管 <audio> 后音乐直接变静音。
+    this.ctx = window.__FPV_AUDIO_CTX__ || new AC();
+    window.__FPV_AUDIO_CTX__ = this.ctx;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
     const mediaSrc = this.ctx.createMediaElementSource(this.audioEl);
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 1024;

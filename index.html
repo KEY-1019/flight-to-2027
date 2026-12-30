@@ -21,6 +21,27 @@
   <link rel="stylesheet" href="./css/style.css" />
   <!-- 音乐在 HTML 解析阶段就以高优先级开始下载，点「进入」时通常已缓冲完毕，即点即响 -->
   <link rel="modulepreload" href="./vendor/three/three.module.min.js" />
+  <!-- 进入层关键样式内联：不依赖外部 CSS 下载，慢网下也能立刻完整显示、按钮稳定可点 -->
+  <style>
+    #enter-layer{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+      background:radial-gradient(circle at 50% 42%,rgba(30,24,12,.90),rgba(2,2,6,.98));
+      transition:opacity .5s ease;touch-action:manipulation}
+    .enter-card{text-align:center;color:#fff2cf;padding:0 24px;font-family:var(--serif,serif)}
+    .enter-icon{font-size:48px;margin-bottom:12px}
+    .enter-title{font-size:clamp(22px,6vw,30px);letter-spacing:.18em;text-shadow:0 0 22px rgba(255,208,120,.55)}
+    .enter-sub{font-size:12px;letter-spacing:.18em;opacity:.78;margin:12px 0 28px}
+    #enter-btn{appearance:none;display:inline-block;min-height:44px;padding:13px 38px;border-radius:999px;
+      border:1px solid rgba(255,224,163,.72);background:rgba(255,208,128,.14);
+      color:#ffe9b8;font-size:15px;letter-spacing:.16em;font-family:inherit;
+      cursor:pointer;box-shadow:0 0 26px rgba(255,200,110,.20);touch-action:manipulation}
+    #enter-btn:active{background:rgba(255,208,128,.32)}
+    @media (max-width:760px){
+      .enter-icon{font-size:30px;margin-bottom:4px}
+      .enter-title{font-size:20px}
+      .enter-sub{margin:6px 0 14px}
+      #enter-btn{padding:9px 26px}
+    }
+  </style>
   <script type="importmap">
     {
       "imports": {
@@ -32,7 +53,7 @@
 </head>
 <body>
   <!-- 背景音乐元素：浏览器解析到此处立即开始缓冲，无需等 3D 模块初始化 -->
-  <audio id="bgm-el" src="./assets/bgm.mp3" preload="auto" loop crossorigin="anonymous"></audio>
+  <audio id="bgm-el" src="./assets/bgm.mp3" preload="auto" loop></audio>
   <!-- Beat-Synced A+B Cinema Montage: B same-photo dark ambient wash + A crisp 3D-tilting film card + unblurred screen-blended 3D fireworks! -->
   <div id="montage-backdrop" aria-hidden="true">
     <div id="montage-bg-stack"></div>
@@ -161,10 +182,29 @@
       // 进入即开始全量缓冲照片（音乐已优先下载完，此时不再抢带宽）
       try { window.dispatchEvent(new Event('fpv-enter')); } catch (e) {}
     }
+    // iOS Safari / 微信要求 play() 与 AudioContext 创建都发生在用户手势的同步栈内。
+    // 3D 模块常晚几秒才初始化，所以这里直接操作 <audio>，不等 __FPV_PYRO__。
+    function unlockAudio() {
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          if (!window.__FPV_AUDIO_CTX__) window.__FPV_AUDIO_CTX__ = new AC();
+          var c = window.__FPV_AUDIO_CTX__;
+          if (c.state === 'suspended' && c.resume) c.resume();
+        }
+      } catch (e) {}
+      try {
+        var a = document.getElementById('bgm-el');
+        if (a && a.paused) {
+          var p = a.play();
+          if (p && p.catch) p.catch(function () {});
+        }
+      } catch (e) {}
+    }
     function go() {
       if (started) return;
       started = true; wantAuto = true;
-      fireEnter(); play(); close();
+      unlockAudio(); fireEnter(); play(); close();
     }
     var btn = document.getElementById('enter-btn');
     if (btn) btn.addEventListener('click', go);
@@ -174,14 +214,14 @@
     // 微信内置浏览器：JSBridge 就绪后可真正自动播放
     function wxReady() {
       wantAuto = true;
-      try { WeixinJSBridge.invoke('getNetworkType', {}, function () { fireEnter(); play(); close(); }); }
-      catch (e) { fireEnter(); play(); close(); }
+      try { WeixinJSBridge.invoke('getNetworkType', {}, function () { unlockAudio(); fireEnter(); play(); close(); }); }
+      catch (e) { unlockAudio(); fireEnter(); play(); close(); }
     }
     if (typeof WeixinJSBridge !== 'undefined') wxReady();
     document.addEventListener('WeixinJSBridgeReady', wxReady, false);
 
-    // 任何一次触摸都重试解锁，直到 play() 真正成功
-    function retry() { if (!unlocked) play(); }
+    // 任何一次触摸都重试解锁，直到 play() 真正成功（手势内恢复 ctx 与补播）
+    function retry() { if (!unlocked) { unlockAudio(); play(); } }
     document.addEventListener('pointerdown', retry);
     document.addEventListener('touchend', retry, { passive: true });
 
@@ -192,7 +232,7 @@
       var api = window.__FPV_PYRO__;
       // 浏览器允许自动播放时，无需点按，进入层自动淡出
       if (api && api.musicPlaying && api.musicPlaying()) {
-        unlocked = true; fireEnter(); close(); clearInterval(iv); return;
+        unlocked = true; unlockAudio(); fireEnter(); close(); clearInterval(iv); return;
       }
       if (wantAuto && !unlocked) play();
       if (unlocked || n > 100) clearInterval(iv);
