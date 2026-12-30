@@ -616,6 +616,11 @@ export class CinemaPhotoMontage {
     if (this.bgStackEl) this.bgStackEl.innerHTML = '';
     this.focalInfo = [];
     this.bgNodes = [];
+    this._loadQueue = [];
+    this._photoLoadsStarted = false;
+
+    // DOM 结构与索引立即建好，但先不设 src —— 照片快闪从 15.71s 才开始，
+    // 没必要在打开页面的头几百毫秒跟音乐 / three.js / 天际线全景抢带宽。
     this.imgNodes = this.urls.map((url, i) => {
       const im = document.createElement('img');
       im.className = 'montage-img';
@@ -632,24 +637,71 @@ export class CinemaPhotoMontage {
       };
 
       im.addEventListener('load', runFocus, { once: true });
-      im.src = url;
-      if (im.complete && im.naturalWidth > 0) runFocus();
-      if (im.decode) im.decode().catch(() => {});
-
       this.stackEl.appendChild(im);
 
+      let bg = null;
       if (this.bgStackEl) {
-        const bg = document.createElement('img');
+        bg = document.createElement('img');
         bg.className = 'montage-bg-img';
         bg.alt = '';
         bg.decoding = 'async';
-        bg.src = url;
         this.bgStackEl.appendChild(bg);
         this.bgNodes.push(bg);
       }
-
+      this._loadQueue.push({ im, bg, url });
       return im;
     });
+    this._schedulePhotoLoads(gen);
+  }
+
+  _schedulePhotoLoads(gen) {
+    // 用户自己上传的照片是本地 blob，立即全量加载；默认网络照片则错峰加载。
+    if (this.urls.some((u) => typeof u === 'string' && u.startsWith('blob:'))) {
+      this._forceAllPhotoLoads();
+      return;
+    }
+    let kicked = false;
+    const kick = () => {
+      if (kicked || gen !== this._buildGen) return;
+      kicked = true;
+      this._photoLoadsStarted = true;
+      this._pumpPhotoLoads(gen);
+      this._pumpPhotoLoads(gen);
+    };
+    if (document.readyState === 'complete') setTimeout(kick, 350);
+    else window.addEventListener('load', () => setTimeout(kick, 350), { once: true });
+    // 无论 load 事件是否及时到来，都保证照片开始加载
+    setTimeout(kick, 1200);
+    // 双保险：6s 后强制加载剩余全部，绝不影响 15.71s 的照片快闪
+    setTimeout(() => { if (gen === this._buildGen) this._forceAllPhotoLoads(); }, 6000);
+  }
+
+  _pumpPhotoLoads(gen) {
+    if (gen !== this._buildGen || !this._loadQueue || !this._loadQueue.length) return;
+    const item = this._loadQueue.shift();
+    if (!item || !item.im.isConnected) { if (gen === this._buildGen) this._pumpPhotoLoads(gen); return; }
+    let done = false;
+    const next = () => {
+      if (done) return;
+      done = true;
+      if (gen === this._buildGen) this._pumpPhotoLoads(gen);
+    };
+    item.im.addEventListener('load', next, { once: true });
+    item.im.addEventListener('error', next, { once: true });
+    item.im.src = item.url;
+    if (item.im.decode) item.im.decode().catch(() => {});
+    if (item.bg) item.bg.src = item.url;
+    // 单张卡住最多等 3s，不拖累整队
+    setTimeout(next, 3000);
+  }
+
+  _forceAllPhotoLoads() {
+    if (!this._loadQueue || !this._loadQueue.length) return;
+    const rest = this._loadQueue.splice(0);
+    for (const item of rest) {
+      if (!item.im.getAttribute('src')) item.im.src = item.url;
+      if (item.bg && !item.bg.getAttribute('src')) item.bg.src = item.url;
+    }
   }
 
   async replaceAllPhotos(files) {
@@ -755,6 +807,8 @@ export class CinemaPhotoMontage {
   }
 
   update(loopTime, isFreeMode = false) {
+    // 时间轴临近照片段仍有未加载完的照片时立即全量加载，确保不错过任何一拍
+    if (loopTime >= 8 && this._loadQueue && this._loadQueue.length) this._forceAllPhotoLoads();
     if (!this.enabled) {
       this._bridgeFired = false;
       if (this.bridgeEl) this.bridgeEl.classList.remove('firing');

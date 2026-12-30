@@ -11,7 +11,9 @@
 export class MusicBeatEngine {
   constructor(src = './assets/bgm.mp3') {
     this.src = src;
-    this.audioEl = new Audio(src);
+    // 复用 index.html 里已在 earliest 阶段开始缓冲的 <audio>，避免重复请求 / 二次缓冲
+    this.audioEl = document.getElementById('bgm-el') || new Audio(src);
+    if (!this.audioEl.getAttribute('src')) this.audioEl.src = src;
     this.audioEl.loop = true;
     this.audioEl.preload = 'auto';
     this.audioEl.crossOrigin = 'anonymous';
