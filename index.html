@@ -130,14 +130,19 @@
   (function () {
     var layer = document.getElementById('enter-layer');
     if (!layer) return;
-    var started = false, unlocked = false, wantAuto = false;
+    var started = false, unlocked = false, wantAuto = false, inFlight = false;
     function play() {
       var api = window.__FPV_PYRO__;
-      if (!api || !api.playMusic) return false;
+      if (!api || !api.playMusic || inFlight) return false;
+      inFlight = true;
       try {
         var p = api.playMusic();
-        if (p && p.then) p.then(function (ok) { if (ok) unlocked = true; }).catch(function () {});
-      } catch (e) {}
+        if (p && p.then) p.then(function (ok) {
+          inFlight = false;
+          if (ok) unlocked = true;
+        }).catch(function () { inFlight = false; });
+        else inFlight = false;
+      } catch (e) { inFlight = false; }
       return true;
     }
     function close() {
@@ -182,8 +187,8 @@
         unlocked = true; close(); clearInterval(iv); return;
       }
       if (wantAuto && !unlocked) play();
-      if (unlocked || n > 60) clearInterval(iv);
-    }, 300);
+      if (unlocked || n > 100) clearInterval(iv);
+    }, 200);
   })();
   </script>
   <script type="module" src="./js/main.js"></script>
