@@ -9,7 +9,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#010104" />
   <meta name="description" content="2027 跨年烟火大会 · FPV 模拟穿越互动网页，支持音乐卡点、本地换照片与手势控制。by 吮指原味小p" />
   <meta property="og:type" content="website" />
@@ -117,8 +117,75 @@
     <button id="btn-pip-pure" class="pill-btn" type="button" title="沉浸模式下开关手势小框 · Toggle Hand Cam (P)">手势框 · Hand Cam (P)</button>
     <button id="hud-restore" class="pill-btn" type="button" title="显示控制栏 · Show Controls (H)">显示控制 · Show (H)</button>
   </div>
-  <a id="author-credit" class="author-credit" href="https://v.douyin.com/0xs1NcfouF0/" target="_blank" rel="noopener noreferrer" title="原作者抖音主页">by 吮指原味小p</a>
+  <!-- 首屏进入层：一次轻触即解锁音乐并从头播放（浏览器自动播放策略要求用户手势） -->
+  <div id="enter-layer">
+    <div class="enter-card">
+      <div class="enter-icon">🎆</div>
+      <div class="enter-title">2027 跨年烟火大会</div>
+      <div class="enter-sub">轻触进入 · 音乐自动播放</div>
+      <button id="enter-btn" type="button">▶ 进入</button>
+    </div>
+  </div>
+  <script>
+  (function () {
+    var layer = document.getElementById('enter-layer');
+    if (!layer) return;
+    var started = false, unlocked = false, wantAuto = false;
+    function play() {
+      var api = window.__FPV_PYRO__;
+      if (!api || !api.playMusic) return false;
+      try {
+        var p = api.playMusic();
+        if (p && p.then) p.then(function (ok) { if (ok) unlocked = true; }).catch(function () {});
+      } catch (e) {}
+      return true;
+    }
+    function close() {
+      if (!layer) return;
+      layer.style.opacity = '0';
+      layer.style.pointerEvents = 'none';
+      var el = layer;
+      layer = null;
+      setTimeout(function () { try { el.remove(); } catch (e) {} }, 520);
+    }
+    function go() {
+      if (started) return;
+      started = true; wantAuto = true;
+      play(); close();
+    }
+    var btn = document.getElementById('enter-btn');
+    if (btn) btn.addEventListener('click', go);
+    layer.addEventListener('pointerdown', go);
+    layer.addEventListener('touchend', go, { passive: true });
 
+    // 微信内置浏览器：JSBridge 就绪后可真正自动播放
+    function wxReady() {
+      wantAuto = true;
+      try { WeixinJSBridge.invoke('getNetworkType', {}, function () { play(); close(); }); }
+      catch (e) { play(); close(); }
+    }
+    if (typeof WeixinJSBridge !== 'undefined') wxReady();
+    document.addEventListener('WeixinJSBridgeReady', wxReady, false);
+
+    // 任何一次触摸都重试解锁，直到 play() 真正成功
+    function retry() { if (!unlocked) play(); }
+    document.addEventListener('pointerdown', retry);
+    document.addEventListener('touchend', retry, { passive: true });
+
+    // 3D 模块可能晚于本脚本初始化，短时间内补播
+    var n = 0;
+    var iv = setInterval(function () {
+      n++;
+      var api = window.__FPV_PYRO__;
+      // 浏览器允许自动播放时，无需点按，进入层自动淡出
+      if (api && api.musicPlaying && api.musicPlaying()) {
+        unlocked = true; close(); clearInterval(iv); return;
+      }
+      if (wantAuto && !unlocked) play();
+      if (unlocked || n > 60) clearInterval(iv);
+    }, 300);
+  })();
+  </script>
   <script type="module" src="./js/main.js"></script>
 </body>
 </html>

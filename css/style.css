@@ -907,3 +907,59 @@ body.pure-mode.pure-pip-on #gesture-pip.active {
     height: 84px;
   }
 }
+
+/* ===== 首屏进入层（一次轻触解锁音乐） ===== */
+#enter-layer {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 42%, rgba(30,24,12,.90), rgba(2,2,6,.98));
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: opacity .5s ease; touch-action: manipulation;
+}
+.enter-card { text-align: center; color: #fff2cf; padding: 0 24px; font-family: var(--serif, serif); }
+.enter-icon { font-size: 48px; margin-bottom: 12px; }
+.enter-title { font-size: clamp(22px, 6vw, 30px); letter-spacing: .18em; text-shadow: 0 0 22px rgba(255,208,120,.55); }
+.enter-sub { font-size: 12px; letter-spacing: .18em; opacity: .78; margin: 12px 0 28px; }
+#enter-btn {
+  appearance: none; display: inline-block; padding: 13px 38px; border-radius: 999px;
+  border: 1px solid rgba(255,224,163,.72); background: rgba(255,208,128,.14);
+  color: #ffe9b8; font-size: 15px; letter-spacing: .16em; font-family: inherit;
+  cursor: pointer; box-shadow: 0 0 26px rgba(255,200,110,.20); touch-action: manipulation;
+}
+#enter-btn:active { background: rgba(255,208,128,.32); }
+
+/* ===== 移动端适配增强：等宽底栏、加大触摸目标、安全区 ===== */
+@media (max-width: 760px) {
+  .mini-dock {
+    left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom));
+    transform: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px; width: auto; max-width: none; flex-wrap: nowrap; overflow: visible;
+  }
+  .pill-btn {
+    font-size: 10px; letter-spacing: 0; padding: 8px 1px; min-height: 40px;
+    border-radius: 10px; touch-action: manipulation; width: 100%;
+  }
+  .dock-menu-wrap { display: flex; min-width: 0; }
+  .dock-ico { width: 17px; height: 17px; }
+  .dock-popover { right: auto; left: 50%; transform: translateX(-50%) translateY(6px) scale(.97); min-width: 148px; }
+  .dock-popover.open { transform: translateX(-50%) translateY(0) scale(1); }
+  .subtitle-wrap { bottom: max(70px, calc(env(safe-area-inset-bottom) + 64px)); }
+  .sub-cn { font-size: 16px; letter-spacing: .16em; }
+  .sub-en { font-size: 10px; }
+  .music-prompt { font-size: 12px; padding: 10px 18px; min-height: 40px; touch-action: manipulation; }
+  #gesture-pip { bottom: 74px; right: 8px; width: 122px; height: 106px; }
+  .gesture-view { width: 108px; height: 76px; }
+  #status-toast { top: max(12px, env(safe-area-inset-top)); right: 10px; font-size: 11px; }
+  #gesture-guide { font-size: 10px; }
+}
+
+/* 横屏矮屏：压缩首屏与底栏高度 */
+@media (max-height: 480px) and (orientation: landscape) {
+  .enter-icon { font-size: 30px; margin-bottom: 4px; }
+  .enter-title { font-size: 20px; }
+  .enter-sub { margin: 6px 0 14px; }
+  #enter-btn { padding: 9px 26px; }
+  .mini-dock { bottom: max(6px, env(safe-area-inset-bottom)); }
+  .pill-btn { min-height: 34px; }
+  .subtitle-wrap { bottom: max(52px, calc(env(safe-area-inset-bottom) + 48px)); }
+}

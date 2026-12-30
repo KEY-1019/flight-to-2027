@@ -502,7 +502,7 @@ class FPVFireworksApp {
       }
     });
 
-    window.addEventListener('resize', () => {
+    const onResize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
       this._curDpr = this._computeSafeDpr();
@@ -514,7 +514,13 @@ class FPVFireworksApp {
       this.bloomPass.setSize(w, h);
       this.pyro.onResize(this._curDpr);
       this.horizon.onResize(this._curDpr);
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', () => {
+      onResize();
+      setTimeout(onResize, 350);
     });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
   }
 
   _exposeDebug() {
@@ -544,6 +550,7 @@ class FPVFireworksApp {
         gestureDelegate: this.gestures.detector ? this.gestures.detector.delegate : 'off',
       }),
       playMusic: () => this._tryStartMusic(true),
+      musicPlaying: () => !!(this.music.isPlaying && !this.music.audioEl.paused),
     };
   }
 
