@@ -157,10 +157,14 @@
       layer = null;
       setTimeout(function () { try { el.remove(); } catch (e) {} }, 520);
     }
+    function fireEnter() {
+      // 进入即开始全量缓冲照片（音乐已优先下载完，此时不再抢带宽）
+      try { window.dispatchEvent(new Event('fpv-enter')); } catch (e) {}
+    }
     function go() {
       if (started) return;
       started = true; wantAuto = true;
-      play(); close();
+      fireEnter(); play(); close();
     }
     var btn = document.getElementById('enter-btn');
     if (btn) btn.addEventListener('click', go);
@@ -170,8 +174,8 @@
     // 微信内置浏览器：JSBridge 就绪后可真正自动播放
     function wxReady() {
       wantAuto = true;
-      try { WeixinJSBridge.invoke('getNetworkType', {}, function () { play(); close(); }); }
-      catch (e) { play(); close(); }
+      try { WeixinJSBridge.invoke('getNetworkType', {}, function () { fireEnter(); play(); close(); }); }
+      catch (e) { fireEnter(); play(); close(); }
     }
     if (typeof WeixinJSBridge !== 'undefined') wxReady();
     document.addEventListener('WeixinJSBridgeReady', wxReady, false);
@@ -188,7 +192,7 @@
       var api = window.__FPV_PYRO__;
       // 浏览器允许自动播放时，无需点按，进入层自动淡出
       if (api && api.musicPlaying && api.musicPlaying()) {
-        unlocked = true; close(); clearInterval(iv); return;
+        unlocked = true; fireEnter(); close(); clearInterval(iv); return;
       }
       if (wantAuto && !unlocked) play();
       if (unlocked || n > 100) clearInterval(iv);

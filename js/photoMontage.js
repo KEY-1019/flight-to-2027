@@ -276,6 +276,8 @@ export class CinemaPhotoMontage {
     this.enabled = true;
     this._dominantOrient = 'landscape';
     this._buildGen = 0;
+    // 用户点「进入」时音乐通常已缓冲完，此刻立即全量加载照片，距 15.71s 快闪仍有充足时间
+    window.addEventListener('fpv-enter', () => this._forceAllPhotoLoads());
     this._buildImageStack();
     this._initEmbers();
     window.addEventListener('resize', () => {
@@ -665,15 +667,14 @@ export class CinemaPhotoMontage {
       if (kicked || gen !== this._buildGen) return;
       kicked = true;
       this._photoLoadsStarted = true;
-      this._pumpPhotoLoads(gen);
-      this._pumpPhotoLoads(gen);
+      for (let i = 0; i < 4; i++) this._pumpPhotoLoads(gen);
     };
     if (document.readyState === 'complete') setTimeout(kick, 350);
     else window.addEventListener('load', () => setTimeout(kick, 350), { once: true });
     // 无论 load 事件是否及时到来，都保证照片开始加载
     setTimeout(kick, 1200);
-    // 双保险：6s 后强制加载剩余全部，绝不影响 15.71s 的照片快闪
-    setTimeout(() => { if (gen === this._buildGen) this._forceAllPhotoLoads(); }, 6000);
+    // 双保险：3.5s 后强制加载剩余全部，绝不影响 15.71s 的照片快闪
+    setTimeout(() => { if (gen === this._buildGen) this._forceAllPhotoLoads(); }, 3500);
   }
 
   _pumpPhotoLoads(gen) {
