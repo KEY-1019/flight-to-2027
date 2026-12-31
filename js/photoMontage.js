@@ -276,8 +276,11 @@ export class CinemaPhotoMontage {
     this.enabled = true;
     this._dominantOrient = 'landscape';
     this._buildGen = 0;
-    // 用户点「进入」时音乐通常已缓冲完，此刻立即全量加载照片，距 15.71s 快闪仍有充足时间
-    window.addEventListener('fpv-enter', () => this._forceAllPhotoLoads());
+    // 音乐缓冲完成后（进入层派发 fpv-enter）再全量加载照片，避免抢音乐带宽
+    window.addEventListener('fpv-enter', () => {
+      if (this._photoStart) this._photoStart();
+      this._forceAllPhotoLoads();
+    });
     this._buildImageStack();
     this._initEmbers();
     window.addEventListener('resize', () => {
@@ -668,13 +671,14 @@ export class CinemaPhotoMontage {
       kicked = true;
       this._photoLoadsStarted = true;
       for (let i = 0; i < 4; i++) this._pumpPhotoLoads(gen);
+      // 2.5s 后把剩余全部并发加载，保证 15.71s 快闪前就绪
+      setTimeout(() => { if (gen === this._buildGen) this._forceAllPhotoLoads(); }, 2500);
     };
-    if (document.readyState === 'complete') setTimeout(kick, 350);
-    else window.addEventListener('load', () => setTimeout(kick, 350), { once: true });
-    // 无论 load 事件是否及时到来，都保证照片开始加载
-    setTimeout(kick, 1200);
-    // 双保险：3.5s 后强制加载剩余全部，绝不影响 15.71s 的照片快闪
-    setTimeout(() => { if (gen === this._buildGen) this._forceAllPhotoLoads(); }, 3500);
+    this._photoStart = kick;
+    // 若进入层的 fpv-enter 早于本模块初始化，用全局标记补上
+    if (window.__FPV_ENTERED__) kick();
+    // 兜底：信号丢失或音乐下载异常时，10s 后仍开始加载
+    setTimeout(() => { if (gen === this._buildGen) kick(); }, 10000);
   }
 
   _pumpPhotoLoads(gen) {
