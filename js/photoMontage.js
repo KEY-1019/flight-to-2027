@@ -660,25 +660,12 @@ export class CinemaPhotoMontage {
   }
 
   _schedulePhotoLoads(gen) {
-    // 用户自己上传的照片是本地 blob，立即全量加载；默认网络照片则错峰加载。
-    if (this.urls.some((u) => typeof u === 'string' && u.startsWith('blob:'))) {
-      this._forceAllPhotoLoads();
-      return;
-    }
-    let kicked = false;
-    const kick = () => {
-      if (kicked || gen !== this._buildGen) return;
-      kicked = true;
-      this._photoLoadsStarted = true;
-      for (let i = 0; i < 4; i++) this._pumpPhotoLoads(gen);
-      // 2.5s 后把剩余全部并发加载，保证 15.71s 快闪前就绪
-      setTimeout(() => { if (gen === this._buildGen) this._forceAllPhotoLoads(); }, 2500);
-    };
-    this._photoStart = kick;
-    // 若进入层的 fpv-enter 早于本模块初始化，用全局标记补上
-    if (window.__FPV_ENTERED__) kick();
-    // 兜底：信号丢失或音乐下载异常时，10s 后仍开始加载
-    setTimeout(() => { if (gen === this._buildGen) kick(); }, 10000);
+    // 默认照片已在 index.html 用 <link rel="preload" as="image"> 于 HTML 解析阶段发起，
+    // 3D 模块初始化再晚也不会推迟下载；此刻设 src 只是命中缓存 + 解码，可直接全量挂载。
+    // 用户自己上传的 blob 照片同理，无需错峰。
+    this._photoLoadsStarted = true;
+    this._photoStart = () => {};
+    this._forceAllPhotoLoads();
   }
 
   _pumpPhotoLoads(gen) {
@@ -703,10 +690,16 @@ export class CinemaPhotoMontage {
   _forceAllPhotoLoads() {
     if (!this._loadQueue || !this._loadQueue.length) return;
     const rest = this._loadQueue.splice(0);
-    for (const item of rest) {
-      if (!item.im.getAttribute('src')) item.im.src = item.url;
-      if (item.bg && !item.bg.getAttribute('src')) item.bg.src = item.url;
-    }
+    // 每 40ms 挂一张（9 张约 360ms）：网络已由 preload 提前完成，这里只剩解码，
+    // 分散到多帧可避免 18 个位图同时解码造成主线程长任务/掉帧。
+    rest.forEach((item, i) => {
+      const attach = () => {
+        if (!item.im.getAttribute('src')) item.im.src = item.url;
+        if (item.bg && !item.bg.getAttribute('src')) item.bg.src = item.url;
+      };
+      if (i === 0) attach();
+      else setTimeout(attach, i * 40);
+    });
   }
 
   async replaceAllPhotos(files) {

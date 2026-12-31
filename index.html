@@ -34,6 +34,19 @@
   </script>
   <!-- 音乐在 HTML 解析阶段就以高优先级开始下载，点「进入」时通常已缓冲完毕，即点即响 -->
   <link rel="modulepreload" href="./vendor/three/three.module.min.js" />
+  <!-- 照片与全景图在 HTML 解析阶段(0ms)就开始下载，优先级保持 Low 不抢 three.js。
+       旧版要等 3D 模块初始化完(慢网约 9.4s)才发起，导致 15.71s 照片快闪时缺图/卡顿。
+       后续 <img src> 设为同一 URL 会直接命中此预加载缓存，不再产生网络请求。 -->
+  <link rel="preload" as="image" href="./assets/photos/photo_01.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_02.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_03.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_04.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_05.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_06.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_07.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_08.jpg" />
+  <link rel="preload" as="image" href="./assets/photos/photo_09.jpg" />
+  <link rel="preload" as="image" href="./assets/flow_skyline_pano.jpg" crossorigin="anonymous" />
   <!-- 进入层关键样式内联：不依赖外部 CSS 下载，慢网下也能立刻完整显示、按钮稳定可点 -->
   <style>
     #enter-layer{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
